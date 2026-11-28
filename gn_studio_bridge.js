@@ -1,10 +1,10 @@
 /* gn_studio_bridge.js — Bridges compiled Blender Geometry Nodes ES modules into Vista Studio Shell (Babylon.js 7)
- * Zero Blender server at runtime. Renders 1:1 Blender GN panels/controls from SCHEMA and evaluates buildMesh(params) live.
+ * Zero Blender server at runtime. Renders 1:1 Blender GN panels/controls from SCHEMA, wires ALL shader-driven
+ * attributes (Spectra, Decoration Area, Substrate, Cassette Color, Color Grid, Tint), and evaluates buildMesh(params) live.
  */
 (function (global) {
   'use strict';
 
-  // Linear <-> sRGB helpers for Blender RGBA sockets
   function linToSrgb(c) {
     c = Math.max(0, Math.min(1, c));
     return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
@@ -41,15 +41,13 @@
     return out;
   }
 
-  // Compute smooth vertex normals (fast & clean in Babylon RHS)
   function computeSmoothNormals(positions, indices) {
     const normals = new Float32Array(positions.length);
     BABYLON.VertexData.ComputeNormals(positions, indices, normals, { useRightHandedSystem: true });
     return normals;
   }
 
-  // Build physically accurate PBR material matching Blender material name
-  function getOrCreateMaterial(scene, matName, matCache, state) {
+  function getOrCreateMaterial(scene, matName, matCache) {
     const key = matName || 'Default';
     if (matCache[key]) return matCache[key];
 
@@ -62,59 +60,69 @@
     m.useHorizonOcclusion = true;
     const low = key.toLowerCase();
 
-    if (low.includes('tablecloth') || low.includes('cloth') || low.includes('runner')) {
-      // Woven matte microfiber cloth with subtle grazing sheen
+    if (low.includes('tablecloth_blank') || low.includes('unprinted')) {
+      // Unprinted fabric region (e.g. Limited Printing outside Front Drop)
+      m.albedoColor = new BABYLON.Color3(0.92, 0.92, 0.90);
+      m.metallic = 0.0;
+      m.roughness = 0.92;
+      m.sheen.isEnabled = true;
+      m.sheen.intensity = 0.30;
+      m.sheen.roughness = 0.70;
+      m._isTableclothBlank = true;
+      m._isHoldout = true;
+    } else if (low.includes('tablecloth') || low.includes('cloth') || low.includes('runner')) {
       m.albedoColor = low.includes('runner')
         ? new BABYLON.Color3(0.08, 0.14, 0.30)
-        : new BABYLON.Color3(0.88, 0.90, 0.92);
+        : new BABYLON.Color3(1.0, 1.0, 1.0);
       m.metallic = 0.0;
       m.roughness = 0.90;
       m.sheen.isEnabled = true;
-      m.sheen.intensity = 0.28;
-      m.sheen.roughness = 0.65;
+      m.sheen.intensity = 0.32;
+      m.sheen.roughness = 0.68;
       m.sheen.color = new BABYLON.Color3(1, 1, 1);
-      m.microSurface = 0.12;
       m._isPrintable = !low.includes('runner');
       m._isRunner = low.includes('runner');
+      m._isFrontPrint = !low.includes('runner');
     } else if (low.includes('outside_material') || low.includes('back_print') || low.includes('banner') || low.includes('print')) {
-      // Satin printed PVC/Vinyl banner graphic
-      m.albedoColor = new BABYLON.Color3(0.95, 0.96, 0.97);
+      m.albedoColor = new BABYLON.Color3(1.0, 1.0, 1.0);
       m.metallic = 0.0;
-      m.roughness = 0.42;
+      m.roughness = 0.48;
       m.clearCoat.isEnabled = true;
-      m.clearCoat.intensity = 0.10;
-      m.clearCoat.roughness = 0.45;
+      m.clearCoat.intensity = 0.08;
+      m.clearCoat.roughness = 0.42;
       m._isPrintable = true;
+      m._isBackPrint = low.includes('back_print');
+      m._isFrontPrint = !m._isBackPrint;
     } else if (low.includes('greyback') || low.includes('inside') || low.includes('edge') || low.includes('holdout')) {
-      // Opaque greyback / holdout matte backing
       m.albedoColor = low.includes('greyback')
         ? new BABYLON.Color3(0.28, 0.29, 0.31)
         : new BABYLON.Color3(0.14, 0.15, 0.17);
       m.metallic = 0.0;
-      m.roughness = 0.84;
+      m.roughness = 0.85;
+      m._isGreyback = low.includes('greyback');
       m._isHoldout = true;
     } else if (low.includes('chrome')) {
-      // Polished chrome steel
       m.albedoColor = new BABYLON.Color3(0.90, 0.91, 0.93);
       m.metallic = 0.96;
       m.roughness = 0.14;
       m._isHoldout = true;
     } else if (low.includes('aluminium') || low.includes('aluminum') || low.includes('satincap') || low.includes('metal_frame')) {
-      // Brushed / anodized aluminum
       m.albedoColor = low.includes('frame')
         ? new BABYLON.Color3(0.22, 0.23, 0.25)
         : new BABYLON.Color3(0.78, 0.80, 0.83);
       m.metallic = 0.86;
       m.roughness = low.includes('satincap') ? 0.34 : 0.26;
+      m._isCassetteMetal = low.includes('aluminium') || low.includes('aluminum') || low.includes('satincap');
       m._isHoldout = true;
     } else if (low.includes('abs') || low.includes('plastic')) {
-      // Molded black ABS plastic
-      m.albedoColor = new BABYLON.Color3(0.08, 0.085, 0.095);
+      m.albedoColor = low.includes('grey')
+        ? new BABYLON.Color3(0.32, 0.34, 0.37)
+        : new BABYLON.Color3(0.08, 0.085, 0.095);
       m.metallic = 0.0;
       m.roughness = 0.44;
       m._isHoldout = true;
     } else {
-      m.albedoColor = new BABYLON.Color3(0.82, 0.84, 0.86);
+      m.albedoColor = new BABYLON.Color3(0.84, 0.86, 0.88);
       m.metallic = 0.0;
       m.roughness = 0.65;
     }
@@ -123,26 +131,21 @@
     return m;
   }
 
-  // Generate crisp studio sample graphic texture (light, clean, high-contrast so folds & lighting read clearly)
   function makeDefaultArtworkTexture(scene, title, subtitle, theme) {
     const dt = new BABYLON.DynamicTexture('defaultArtTex', { width: 1024, height: 1024 }, scene, true);
     const ctx = dt.getContext();
     if (theme === 'linen') {
-      // Bright studio ivory/linen cloth with crisp navy Vista emblem centered on the front drop
       ctx.fillStyle = '#f3f2ee';
       ctx.fillRect(0, 0, 1024, 1024);
-      // Subtle woven fabric crosshatch micro-pattern
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.04)';
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.045)';
       ctx.lineWidth = 1;
       for (let i = 0; i < 1024; i += 8) {
         ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
       }
-      // Subtle architectural trim frame
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.20)';
       ctx.lineWidth = 6;
       ctx.strokeRect(56, 56, 912, 912);
-      // Center badge
       ctx.fillStyle = '#0f294a';
       ctx.fillRect(422, 410, 180, 10);
       ctx.font = '700 68px "Segoe UI", system-ui, sans-serif';
@@ -153,7 +156,6 @@
       ctx.fillText(subtitle || '1:1 Compiled Blender Geometry Nodes', 512, 560);
       ctx.textAlign = 'left';
     } else {
-      // Bright high-contrast Roller Banner print poster
       const grad = ctx.createLinearGradient(0, 0, 0, 1024);
       grad.addColorStop(0, '#f8fafc');
       grad.addColorStop(0.58, '#eef4fb');
@@ -190,20 +192,14 @@
     return dt;
   }
 
-  // Format slider display value nicely
-  function formatVal(p, v) {
-    if (p.type === 'NodeSocketInt') return String(Math.round(v));
-    if (p.subtype === 'ANGLE') return `${(v * 180 / Math.PI).toFixed(1)}°`;
-    if (Math.abs(v) >= 10) return v.toFixed(1);
-    if (Math.abs(v) >= 0.1) return v.toFixed(3);
-    return v.toFixed(4);
-  }
-
-  // Infer sensible UI slider min/max/step when Blender leaves unbounded +-3.4e38
-  function sliderBounds(p, defVal) {
+  function sliderBounds(p, defVal, overrides, params) {
+    if (overrides && overrides[p.identifier]) {
+      const ov = typeof overrides[p.identifier] === 'function' ? overrides[p.identifier](params) : overrides[p.identifier];
+      if (ov) return ov;
+    }
     const isInt = p.type === 'NodeSocketInt';
-    let mn = (typeof p.min === 'number' && Math.abs(p.min) < 1e8) ? p.min : null;
-    let mx = (typeof p.max === 'number' && Math.abs(p.max) < 1e8) ? p.max : null;
+    let mn = (typeof p.min === 'number' && Math.abs(p.min) < 1e4) ? p.min : null;
+    let mx = (typeof p.max === 'number' && Math.abs(p.max) < 1e4) ? p.max : null;
     const d = Number(defVal) || 0;
     if (mn === null) mn = isInt ? 0 : (d < 0 ? d * 2 : 0);
     if (mx === null) {
@@ -219,27 +215,12 @@
     return { mn, mx, step };
   }
 
-  /**
-   * Mount a compiled GN module into a Vista Studio Shell instance.
-   *
-   * opts: {
-   *   studio,               // return value from VistaStudio.createStudio(...)
-   *   gnModule,             // imported compiled JS module ({ SCHEMA, buildMesh, registerPart })
-   *   partsUrl,             // optional JSON URL of Blender-exported static parts (registerPart)
-   *   artworkTitle,         // default texture title
-   *   artworkSubtitle,      // default texture subtitle
-   *   colorParamMap,        // optional { socketId: materialMatchSubstring } to live-tint materials
-   *   hardwareFinishSocket, // optional socketId for Silver/Black aluminum tinting
-   *   onAfterRebuild,       // optional callback(meshData, babylonMeshes, params)
-   * }
-   */
   async function mountGNModule(opts) {
     const { studio, gnModule, partsUrl } = opts;
-    const { scene, shadowGen, camera, contactPlane, spectraUVMat, holdoutMat, wireMat } = studio.state;
+    const { scene, shadowGen, camera, ground, contactPlane, spectraUVMat, holdoutMat, wireMat } = studio.state;
     const SCHEMA = gnModule.SCHEMA;
     const loadingEl = document.getElementById('loading');
 
-    // 1. Load static ObjectInfo parts if provided
     if (partsUrl) {
       loadingEl.textContent = `Loading Blender CAD parts...`;
       loadingEl.classList.add('visible');
@@ -261,7 +242,6 @@
       }
     }
 
-    // 2. Initialize live parameter state from SCHEMA defaults
     const defaultParams = {};
     for (const p of SCHEMA.params) {
       if (p.default !== undefined && p.default !== null) {
@@ -270,21 +250,52 @@
     }
     const params = JSON.parse(JSON.stringify(defaultParams));
 
-    // 3. Build 1:1 Blender Geometry Nodes Sidebar UI directly from SCHEMA.panels + SCHEMA.params
     const sidebarBody = document.getElementById('gn-sidebar-body');
     const controlBindings = [];
+    const bindingById = {};
+
+    // Sync UI widgets when params are changed programmatically (e.g. clicking an unlock pill or Reset)
+    function syncAllWidgets() {
+      for (const b of controlBindings) {
+        const v = params[b.id];
+        if (b.type === 'select') b.el.value = v;
+        else if (b.type === 'bool') b.el.checked = !!v;
+        else if (b.type === 'color') b.el.value = rgbaToHex(Array.isArray(v) ? v : [0.85, 0.85, 0.85, 1]);
+        else if (b.type === 'range') {
+          const { mn, mx, step } = sliderBounds(b.schema, v, opts.sliderOverrides, params);
+          b.el.min = String(mn); b.el.max = String(mx); b.el.step = String(step);
+          b.el.value = String(v);
+          if (b.numInput) {
+            b.numInput.step = String(step);
+            b.numInput.value = b.schema.type === 'NodeSocketInt' ? String(Math.round(v)) : Number(v).toFixed(step < 0.001 ? 4 : step < 0.1 ? 2 : 1);
+          }
+        }
+      }
+      refreshContextStates();
+    }
+
+    function refreshContextStates() {
+      const rules = opts.controlRules || {};
+      for (const b of controlBindings) {
+        const rule = rules[b.id];
+        if (!rule) continue;
+        const active = rule.active(params);
+        b.row.classList.toggle('ctrl-locked', !active);
+        if (b.badgeEl) {
+          b.badgeEl.style.display = active ? 'none' : 'inline-block';
+        }
+      }
+    }
 
     function renderSidebar() {
       if (!sidebarBody) return;
       sidebarBody.innerHTML = '';
 
-      // Group params by panel name (preserving exact Blender order)
       const panelOrder = [];
       const panelMeta = {};
       const byPanel = new Map();
-
-      // Add top-level (unpanelled) bucket first if any
       const rootKey = '__ROOT__';
+
       for (const p of (SCHEMA.panels || [])) {
         if (!byPanel.has(p.name)) {
           byPanel.set(p.name, []);
@@ -292,11 +303,10 @@
           panelMeta[p.name] = p;
         }
       }
+      const hiddenSockets = new Set(opts.hiddenSockets || []);
       for (const s of SCHEMA.params) {
-        // Skip Material/Object/Collection pointer sockets (handled by PBR materials)
-        if (s.type === 'NodeSocketMaterial' || s.type === 'NodeSocketObject' || s.type === 'NodeSocketCollection') {
-          continue;
-        }
+        if (s.type === 'NodeSocketMaterial' || s.type === 'NodeSocketObject' || s.type === 'NodeSocketCollection') continue;
+        if (hiddenSockets.has(s.identifier)) continue;
         const key = s.panel || rootKey;
         if (!byPanel.has(key)) {
           byPanel.set(key, []);
@@ -306,7 +316,9 @@
         byPanel.get(key).push(s);
       }
 
-      // Add Artwork Upload section at the top of custom controls or bottom
+      const rules = opts.controlRules || {};
+      const shaderOnly = new Set(opts.shaderOnlySockets || []);
+
       let panelIdx = 0;
       for (const pname of panelOrder) {
         const list = byPanel.get(pname) || [];
@@ -314,10 +326,7 @@
         const meta = panelMeta[pname];
         const details = document.createElement('details');
         details.className = 'section';
-        // Open first 2 panels by default (or if Blender default_closed is false for key panels)
-        if (panelIdx < 2 || (meta && !meta.default_closed && panelIdx < 3)) {
-          details.open = true;
-        }
+        if (panelIdx < 2 || (meta && !meta.default_closed && panelIdx < 3)) details.open = true;
         panelIdx++;
 
         const summary = document.createElement('summary');
@@ -330,49 +339,95 @@
         for (const s of list) {
           const id = s.identifier;
           const curVal = params[id];
+          const rule = rules[id];
+
+          const makeBadge = () => {
+            if (!rule) return null;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'ctrl-lock-badge';
+            b.textContent = rule.hint || 'Inactive';
+            b.title = rule.unlock ? `Click to ${rule.hint}` : (rule.hint || '');
+            if (rule.unlock) {
+              b.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                rule.unlock(params);
+                syncAllWidgets();
+                rebuildNow(false);
+              });
+            }
+            return b;
+          };
+
+          const triggerUpdate = (fast) => {
+            refreshContextStates();
+            if (opts.onParamChange) opts.onParamChange(id, params, { syncAllWidgets, studio });
+            if (shaderOnly.has(id)) {
+              applyMaterialOverrides();
+            } else {
+              scheduleRebuild(fast);
+            }
+          };
 
           if (s.type === 'NodeSocketMenu' && s.menu && s.menu.length) {
             const row = document.createElement('div');
             row.className = 'ctrl-row';
-            row.innerHTML = `<div class="ctrl-label"><span>${s.name}</span></div>`;
+            const top = document.createElement('div');
+            top.className = 'ctrl-label';
+            const sp = document.createElement('span'); sp.textContent = s.name;
+            top.appendChild(sp);
+            const badge = makeBadge();
+            if (badge) top.appendChild(badge);
+            row.appendChild(top);
+
             const sel = document.createElement('select');
             for (const item of s.menu) {
               const opt = document.createElement('option');
-              opt.value = item;
-              opt.textContent = item;
+              opt.value = item; opt.textContent = item;
               if (curVal === item) opt.selected = true;
               sel.appendChild(opt);
             }
             sel.addEventListener('change', () => {
               params[id] = sel.value;
-              scheduleRebuild();
+              triggerUpdate(false);
             });
             row.appendChild(sel);
             content.appendChild(row);
-            controlBindings.push({ id, el: sel, type: 'select', schema: s });
+            const rec = { id, el: sel, row, badgeEl: badge, type: 'select', schema: s };
+            controlBindings.push(rec); bindingById[id] = rec;
+
           } else if (s.type === 'NodeSocketBool') {
             const row = document.createElement('div');
             row.className = 'toggle-row';
+            const lblWrap = document.createElement('div');
+            lblWrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex:1;min-width:0;';
             const lbl = document.createElement('label');
-            lbl.textContent = s.name;
-            lbl.htmlFor = `gn_${id}`;
+            lbl.textContent = s.name; lbl.htmlFor = `gn_${id}`;
+            lblWrap.appendChild(lbl);
+            const badge = makeBadge();
+            if (badge) lblWrap.appendChild(badge);
             const chk = document.createElement('input');
-            chk.type = 'checkbox';
-            chk.id = `gn_${id}`;
-            chk.checked = !!curVal;
+            chk.type = 'checkbox'; chk.id = `gn_${id}`; chk.checked = !!curVal;
             chk.addEventListener('change', () => {
               params[id] = chk.checked;
-              scheduleRebuild();
+              triggerUpdate(false);
             });
-            row.appendChild(lbl);
+            row.appendChild(lblWrap);
             row.appendChild(chk);
             content.appendChild(row);
-            controlBindings.push({ id, el: chk, type: 'bool', schema: s });
+            const rec = { id, el: chk, row, badgeEl: badge, type: 'bool', schema: s };
+            controlBindings.push(rec); bindingById[id] = rec;
+
           } else if (s.type === 'NodeSocketColor') {
             const row = document.createElement('div');
             row.className = 'toggle-row';
-            const lbl = document.createElement('label');
-            lbl.textContent = s.name;
+            const lblWrap = document.createElement('div');
+            lblWrap.style.cssText = 'display:flex;align-items:center;gap:6px;flex:1;min-width:0;';
+            const lbl = document.createElement('label'); lbl.textContent = s.name;
+            lblWrap.appendChild(lbl);
+            const badge = makeBadge();
+            if (badge) lblWrap.appendChild(badge);
             const inp = document.createElement('input');
             inp.type = 'color';
             inp.value = rgbaToHex(Array.isArray(curVal) ? curVal : [0.85, 0.85, 0.85, 1]);
@@ -381,45 +436,79 @@
               params[id] = hexToRgba(inp.value);
               applyMaterialOverrides();
             });
-            row.appendChild(lbl);
+            row.appendChild(lblWrap);
             row.appendChild(inp);
             content.appendChild(row);
-            controlBindings.push({ id, el: inp, type: 'color', schema: s });
+            const rec = { id, el: inp, row, badgeEl: badge, type: 'color', schema: s };
+            controlBindings.push(rec); bindingById[id] = rec;
+
           } else if (s.type === 'NodeSocketString') {
             const row = document.createElement('div');
             row.className = 'ctrl-row';
             row.innerHTML = `<div class="ctrl-label"><span>${s.name}</span><span class="val">${curVal || '—'}</span></div>`;
             content.appendChild(row);
+
           } else if (s.type === 'NodeSocketFloat' || s.type === 'NodeSocketInt') {
-            const { mn, mx, step } = sliderBounds(s, curVal);
+            const { mn, mx, step } = sliderBounds(s, curVal, opts.sliderOverrides, params);
             const row = document.createElement('div');
             row.className = 'ctrl-row';
             const top = document.createElement('div');
             top.className = 'ctrl-label';
+            const leftWrap = document.createElement('span');
+            leftWrap.style.cssText = 'display:flex;align-items:center;gap:6px;min-width:0;';
             const nameSpan = document.createElement('span');
             nameSpan.textContent = s.name;
-            const valSpan = document.createElement('span');
-            valSpan.className = 'val';
-            valSpan.textContent = formatVal(s, Number(curVal) || 0);
-            top.appendChild(nameSpan);
-            top.appendChild(valSpan);
+            leftWrap.appendChild(nameSpan);
+            const badge = makeBadge();
+            if (badge) leftWrap.appendChild(badge);
+            top.appendChild(leftWrap);
+
+            // Direct editable number input (just like Blender!)
+            const numInput = document.createElement('input');
+            numInput.type = 'number';
+            numInput.className = 'ctrl-num';
+            numInput.step = String(step);
+            const initNum = Number(curVal) || 0;
+            numInput.value = s.type === 'NodeSocketInt' ? String(Math.round(initNum)) : initNum.toFixed(step < 0.001 ? 4 : step < 0.1 ? 2 : 1);
+            top.appendChild(numInput);
             row.appendChild(top);
 
             const rng = document.createElement('input');
             rng.type = 'range';
-            rng.min = String(mn);
-            rng.max = String(mx);
-            rng.step = String(step);
-            rng.value = String(curVal ?? mn);
+            rng.min = String(mn); rng.max = String(mx); rng.step = String(step);
+            rng.value = String(initNum);
+
             rng.addEventListener('input', () => {
               const nv = s.type === 'NodeSocketInt' ? parseInt(rng.value, 10) : parseFloat(rng.value);
               params[id] = nv;
-              valSpan.textContent = formatVal(s, nv);
-              scheduleRebuild();
+              numInput.value = s.type === 'NodeSocketInt' ? String(nv) : nv.toFixed(step < 0.001 ? 4 : step < 0.1 ? 2 : 1);
+              // Auto-unlock if rule has autoUnlockOnDrag
+              if (rule && rule.unlock && !rule.active(params)) {
+                rule.unlock(params);
+                syncAllWidgets();
+              }
+              triggerUpdate(true);
             });
+            rng.addEventListener('change', () => {
+              // Full-res refine on release
+              if (!shaderOnly.has(id)) scheduleRebuild(false);
+            });
+            numInput.addEventListener('change', () => {
+              const nv = s.type === 'NodeSocketInt' ? parseInt(numInput.value, 10) : parseFloat(numInput.value);
+              if (!Number.isFinite(nv)) return;
+              params[id] = nv;
+              rng.value = String(Math.max(parseFloat(rng.min), Math.min(parseFloat(rng.max), nv)));
+              if (rule && rule.unlock && !rule.active(params)) {
+                rule.unlock(params);
+                syncAllWidgets();
+              }
+              triggerUpdate(false);
+            });
+
             row.appendChild(rng);
             content.appendChild(row);
-            controlBindings.push({ id, el: rng, valSpan, type: 'range', schema: s });
+            const rec = { id, el: rng, numInput, row, badgeEl: badge, type: 'range', schema: s };
+            controlBindings.push(rec); bindingById[id] = rec;
           }
         }
 
@@ -427,7 +516,7 @@
         sidebarBody.appendChild(details);
       }
 
-      // Add Print Artwork Upload panel at the bottom
+      // Artwork upload section
       const artDet = document.createElement('details');
       artDet.className = 'section';
       artDet.innerHTML = `
@@ -441,23 +530,21 @@
         </div>
       `;
       sidebarBody.appendChild(artDet);
-      const artUp = artDet.querySelector('#gn-art-upload');
-      const artClr = artDet.querySelector('#gn-art-clear');
-      artUp.addEventListener('change', (e) => {
+      artDet.querySelector('#gn-art-upload').addEventListener('change', (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
-        const url = URL.createObjectURL(f);
         if (customArtTex) customArtTex.dispose();
-        customArtTex = new BABYLON.Texture(url, scene, false, true);
+        customArtTex = new BABYLON.Texture(URL.createObjectURL(f), scene, false, true);
         applyMaterialOverrides();
       });
-      artClr.addEventListener('click', () => {
+      artDet.querySelector('#gn-art-clear').addEventListener('click', () => {
         if (customArtTex) { customArtTex.dispose(); customArtTex = null; }
         applyMaterialOverrides();
       });
+
+      refreshContextStates();
     }
 
-    // 4. Babylon Live Mesh Builder
     const rootNode = new BABYLON.TransformNode('gnRoot', scene);
     let activeMeshes = [];
     const matCache = {};
@@ -465,53 +552,37 @@
     let customArtTex = null;
     let firstBuild = true;
     let rafId = null;
+    let lastFast = false;
 
     function applyMaterialOverrides() {
       const tex = customArtTex || defaultArtTex;
+      // Default base material setup
       for (const [mname, mat] of Object.entries(matCache)) {
         if (mat._isPrintable) {
           mat.albedoTexture = tex;
           mat.albedoColor = new BABYLON.Color3(1, 1, 1);
         }
-        // Apply GN color sockets if mapped (respecting optional boolean enable toggle!)
-        if (opts.colorParamMap) {
-          for (const [sockId, cfg] of Object.entries(opts.colorParamMap)) {
-            const sub = typeof cfg === 'string' ? cfg : cfg.mat;
-            const toggleSock = typeof cfg === 'object' ? cfg.toggle : null;
-            if (mname.toLowerCase().includes(sub.toLowerCase()) && Array.isArray(params[sockId])) {
-              if (!toggleSock || params[toggleSock]) {
-                const c = params[sockId];
-                mat.albedoColor = new BABYLON.Color3(linToSrgb(c[0]), linToSrgb(c[1]), linToSrgb(c[2]));
-                if (toggleSock && params[toggleSock]) mat.albedoTexture = null;
-              }
-            }
-          }
-        }
-        // Apply Roller Banner hardware finish (Silver / Black)
-        if (opts.hardwareFinishSocket && mname.toLowerCase().includes('aluminium')) {
-          const fin = String(params[opts.hardwareFinishSocket] || 'Silver').toLowerCase();
-          if (fin.includes('black')) {
-            mat.albedoColor = new BABYLON.Color3(0.08, 0.085, 0.095);
-            mat.metallic = 0.72;
-            mat.roughness = 0.34;
-          } else {
-            mat.albedoColor = new BABYLON.Color3(0.80, 0.82, 0.85);
-            mat.metallic = 0.88;
-            mat.roughness = 0.25;
-          }
-        }
+      }
+      // Product-specific Blender shader-attribute hooks (Substrate, Cassette Color, Color Grid, Banner/Cloth Tint, Spectra Mode)
+      if (opts.applyShaderParams) {
+        opts.applyShaderParams({ params, matCache, activeMeshes, tex, studio, linToSrgb });
       }
       applyViewMode();
     }
 
     function applyViewMode() {
       const mode = studio.state.viewMode || 'pbr';
+      ground.isVisible = (mode === 'pbr');
+      contactPlane.isVisible = (mode === 'pbr');
       for (const mesh of activeMeshes) {
         const orig = mesh._gnOrigMat;
         if (mode === 'wire') {
           mesh.material = wireMat;
         } else if (mode === 'uv') {
-          mesh.material = (orig && orig._isPrintable) ? spectraUVMat : holdoutMat;
+          const isPrintActive = opts.isPrintableInUV
+            ? opts.isPrintableInUV(mesh._gnMatName, orig, params)
+            : !!(orig && orig._isPrintable);
+          mesh.material = isPrintActive ? spectraUVMat : holdoutMat;
         } else {
           mesh.material = orig;
         }
@@ -526,9 +597,15 @@
       activeMeshes = [];
     }
 
-    function rebuildNow() {
+    function rebuildNow(fastPreview) {
       const t0 = performance.now();
-      const md = gnModule.buildMesh(params);
+      globalThis.__GN_FAST_PREVIEW = !!fastPreview;
+      let md;
+      try {
+        md = gnModule.buildMesh(params);
+      } finally {
+        globalThis.__GN_FAST_PREVIEW = false;
+      }
       if (!md || !md.positions || !md.positions.length) {
         loadingEl.textContent = 'No geometry produced for current parameters.';
         loadingEl.classList.add('visible');
@@ -539,7 +616,7 @@
       const posYUp = convertZUpToYUp(md.positions);
       const totalVerts = (posYUp.length / 3) | 0;
 
-      // Resolve UVs: prefer Blender's stored UVMap or mb_svg_uv attribute if present, else mesh.uvs
+      // Prefer Blender's compiled UVMap attribute, fallback to mb_svg_uv or base uvs
       let uvArr = new Float32Array(totalVerts * 2);
       const uvAttr = (md.attrs && (md.attrs['UVMap'] || md.attrs['mb_svg_uv'])) || null;
       if (uvAttr && uvAttr.length >= totalVerts) {
@@ -552,18 +629,37 @@
         for (let i = 0; i < totalVerts * 2; i++) uvArr[i] = md.uvs[i];
       }
 
-      // Group triangles by material name so each Blender material gets its own Babylon mesh
       const groups = (md.matGroups && md.matGroups.length)
         ? md.matGroups
         : [{ start: 0, count: md.indices.length, mat: md.mat || 'Default' }];
 
+      // Optional per-triangle decoration split (e.g. Tablecloth Limited Printing Front Drop via `tc_front_drop` attribute!)
+      const frontDropAttr = (opts.frontDropSplit && opts.frontDropSplit(params) && md.attrs && md.attrs['tc_front_drop']) || null;
+
       const byMat = new Map();
+      const pushTri = (key, a, b, c) => {
+        let dst = byMat.get(key);
+        if (!dst) { dst = []; byMat.set(key, dst); }
+        dst.push(a, b, c);
+      };
+
       for (const g of groups) {
         const key = g.mat || 'Default';
-        if (!byMat.has(key)) byMat.set(key, []);
-        const dst = byMat.get(key);
         const end = Math.min(md.indices.length, g.start + g.count);
-        for (let k = g.start; k < end; k++) dst.push(md.indices[k]);
+        if (frontDropAttr && key.toLowerCase().includes('tablecloth_studio')) {
+          for (let k = g.start; k + 2 < end; k += 3) {
+            const a = md.indices[k], b = md.indices[k + 1], c = md.indices[k + 2];
+            const fdA = Array.isArray(frontDropAttr[a]) ? frontDropAttr[a][0] : Number(frontDropAttr[a] || 0);
+            const fdB = Array.isArray(frontDropAttr[b]) ? frontDropAttr[b][0] : Number(frontDropAttr[b] || 0);
+            const fdC = Array.isArray(frontDropAttr[c]) ? frontDropAttr[c][0] : Number(frontDropAttr[c] || 0);
+            const isFront = (fdA + fdB + fdC) > 1.5;
+            pushTri(isFront ? key : 'MAT_Tablecloth_Blank', a, b, c);
+          }
+        } else {
+          let dst = byMat.get(key);
+          if (!dst) { dst = []; byMat.set(key, dst); }
+          for (let k = g.start; k < end; k++) dst.push(md.indices[k]);
+        }
       }
 
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -571,7 +667,6 @@
 
       for (const [mname, triIdx] of byMat.entries()) {
         if (!triIdx.length) continue;
-        // Compact vertex subset for this material
         const remap = new Int32Array(totalVerts).fill(-1);
         const subPos = [];
         const subUv = [];
@@ -607,8 +702,9 @@
         vd.uvs = fUv;
         vd.applyToMesh(mesh, true);
 
-        const pbr = getOrCreateMaterial(scene, mname, matCache, studio.state);
+        const pbr = getOrCreateMaterial(scene, mname, matCache);
         mesh._gnOrigMat = pbr;
+        mesh._gnMatName = mname;
         mesh.material = pbr;
         mesh.receiveShadows = true;
         mesh.alwaysSelectAsActiveMesh = true;
@@ -616,10 +712,7 @@
         activeMeshes.push(mesh);
       }
 
-      // Ground object cleanly at y = 0 and center XZ around origin
-      if (Number.isFinite(minY)) {
-        rootNode.position.y = -minY;
-      }
+      if (Number.isFinite(minY)) rootNode.position.y = -minY;
 
       const dx = Math.max(0.05, maxX - minX);
       const dy = Math.max(0.05, maxY - minY);
@@ -645,7 +738,7 @@
 
       studio.state.currentCamTarget.set(cx, cy, cz);
       const fovScale = 0.47 / Math.max(0.18, camera.fov);
-      studio.state.currentCamRadius = maxDim * (opts.radiusScale || 1.45) * Math.min(2.2, Math.max(0.6, fovScale));
+      studio.state.currentCamRadius = maxDim * (opts.radiusScale || 2.4) * Math.min(2.2, Math.max(0.6, fovScale));
       studio.state.currentSunDist = maxDim * 3.4 + 1.5;
       camera.lowerRadiusLimit = maxDim * 0.35;
       camera.upperRadiusLimit = maxDim * 8.0;
@@ -666,54 +759,51 @@
       const elDims = document.getElementById('stat-dims');
       if (elPreset) elPreset.textContent = SCHEMA.entryTree;
       if (elVerts) elVerts.textContent = `${totalVerts.toLocaleString()} (${totalTris.toLocaleString()} tris)`;
-      if (elSize) elSize.textContent = `${ms} ms live`;
+      if (elSize) elSize.textContent = `${ms} ms${fastPreview ? ' draft' : ' live'}`;
       if (elDims) elDims.textContent = `${(dx * 100).toFixed(1)} × ${(dz * 100).toFixed(1)} × ${(dy * 100).toFixed(1)} cm`;
 
       loadingEl.classList.remove('visible');
       if (opts.onAfterRebuild) opts.onAfterRebuild(md, activeMeshes, params);
     }
 
-    function scheduleRebuild() {
+    function scheduleRebuild(fastPreview) {
+      lastFast = !!fastPreview;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
         rafId = null;
-        rebuildNow();
+        rebuildNow(lastFast);
       });
     }
 
-    // Wire studio mode buttons (PBR / SPECTRA UV / WIRE) to our live meshes
+    // Wire studio mode buttons (PBR / SPECTRA UV / WIRE) & sync Spectra menu socket if present
     document.querySelectorAll('.mode-btn[data-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
         studio.state.viewMode = btn.dataset.mode;
         document.querySelectorAll('.mode-btn[data-mode]').forEach(b => b.classList.toggle('active', b === btn));
+        if (opts.spectraSocket && (btn.dataset.mode === 'pbr' || btn.dataset.mode === 'uv')) {
+          params[opts.spectraSocket] = btn.dataset.mode === 'uv' ? 'UV mode' : 'Shader mode';
+          syncAllWidgets();
+        }
         applyViewMode();
       });
     });
 
-    // Wire Reset button
     const btnReset = document.getElementById('btn-reset');
     if (btnReset) {
       btnReset.addEventListener('click', () => {
         for (const k of Object.keys(defaultParams)) {
           params[k] = Array.isArray(defaultParams[k]) ? defaultParams[k].slice() : defaultParams[k];
         }
-        for (const b of controlBindings) {
-          const v = params[b.id];
-          if (b.type === 'select') b.el.value = v;
-          else if (b.type === 'bool') b.el.checked = !!v;
-          else if (b.type === 'color') b.el.value = rgbaToHex(Array.isArray(v) ? v : [0.85, 0.85, 0.85, 1]);
-          else if (b.type === 'range') {
-            b.el.value = String(v);
-            b.valSpan.textContent = formatVal(b.schema, Number(v) || 0);
-          }
-        }
-        rebuildNow();
+        studio.state.viewMode = 'pbr';
+        document.querySelectorAll('.mode-btn[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === 'pbr'));
+        syncAllWidgets();
+        rebuildNow(false);
       });
     }
 
     renderSidebar();
-    rebuildNow();
-    return { params, rebuildNow, applyMaterialOverrides };
+    rebuildNow(false);
+    return { params, rebuildNow, applyMaterialOverrides, syncAllWidgets };
   }
 
   global.VistaGNBridge = { mountGNModule };

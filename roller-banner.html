@@ -219,8 +219,99 @@
       artworkTitle: 'VISTA BANNER',
       artworkSubtitle: 'PRD-VTBJFOPH · 1:1 Blender Geometry Nodes',
       artworkTheme: 'poster',
-      hardwareFinishSocket: 'Socket_83',
+      spectraSocket: 'Socket_101',
       radiusScale: 2.85,
+      hiddenSockets: ['Socket_98'], // BackTensionWave not wired in Blender tree
+      shaderOnlySockets: ['Socket_83', 'Socket_88', 'Socket_101', 'Socket_102', 'Socket_107', 'Socket_108', 'Socket_112', 'Socket_116', 'Socket_117'],
+      sliderOverrides: {
+        Socket_85: { mn: 0.40, mx: 2.40, step: 0.01 },  // Banner Width (m)
+        Socket_86: { mn: 1.00, mx: 2.60, step: 0.01 },  // Banner Height (m)
+        Socket_87: { mn: 0.0002, mx: 0.0020, step: 0.0001 },
+        Socket_90: { mn: 1, mx: 5, step: 1 },           // Connected Panels
+        Socket_104: { mn: 0.25, mx: 4.0, step: 0.05 },  // UV Scale
+        Socket_105: { mn: 0, mx: 3, step: 1 },          // Rotate 90° steps
+        Socket_113: { mn: 0.25, mx: 4.0, step: 0.05 },  // Back UV Scale
+        Socket_114: { mn: 0, mx: 3, step: 1 },          // Back Rotate 90° steps
+      },
+      controlRules: {
+        Socket_80: { active: p => p.Socket_84 === 'Custom (Manual)', hint: 'Custom size', unlock: p => { p.Socket_84 = 'Custom (Manual)'; } },
+        Socket_85: { active: p => p.Socket_84 === 'Custom (Manual)', hint: 'Custom size', unlock: p => { p.Socket_84 = 'Custom (Manual)'; } },
+        Socket_86: { active: p => p.Socket_84 === 'Custom (Manual)', hint: 'Custom size', unlock: p => { p.Socket_84 = 'Custom (Manual)'; } },
+        Socket_89: { active: p => p.Socket_82 === 'Outdoor', hint: 'Outdoor only', unlock: p => { p.Socket_82 = 'Outdoor'; } },
+        Socket_90: { active: p => p.Socket_82 === 'Interchangeable', hint: 'Interchangeable', unlock: p => { p.Socket_82 = 'Interchangeable'; } },
+        Socket_96: { active: p => ['Economy', 'Standard', 'Interchangeable'].includes(p.Socket_82), hint: 'Swivel feet', unlock: p => { p.Socket_82 = 'Standard'; } },
+        Socket_93: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_94: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_110: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_111: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_112: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_113: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_114: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_115: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_116: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+        Socket_117: { active: p => ['Double Sided', 'Outdoor'].includes(p.Socket_82), hint: 'Double-Sided', unlock: p => { p.Socket_82 = 'Double Sided'; } },
+      },
+      onParamChange: (id, params, { studio }) => {
+        if (id === 'Socket_101') {
+          studio.state.viewMode = params.Socket_101 === 'UV mode' ? 'uv' : 'pbr';
+          document.querySelectorAll('.mode-btn[data-mode]').forEach(b =>
+            b.classList.toggle('active', b.dataset.mode === studio.state.viewMode)
+          );
+        }
+      },
+      isPrintableInUV: (mname, mat, params) => {
+        if (!mat || !mat._isPrintable) return false;
+        const side = params.Socket_102 || 'Both Sides';
+        if (side === 'Front Banner Only') return !!mat._isFrontPrint;
+        if (side === 'Back Banner Only') return !!mat._isBackPrint;
+        return true;
+      },
+      applyShaderParams: ({ params, matCache, tex, linToSrgb }) => {
+        const isBlack = String(params.Socket_83 || 'Silver').toLowerCase().includes('black');
+        const applySubstrate = (mat, subName) => {
+          const s = String(subName || '').toLowerCase();
+          if (s.includes('semi-gloss') || s.includes('varnish')) {
+            mat.roughness = 0.28; mat.clearCoat.isEnabled = true; mat.clearCoat.intensity = 0.55; mat.clearCoat.roughness = 0.20;
+          } else if (s.includes('premium')) {
+            mat.roughness = 0.52; mat.clearCoat.isEnabled = true; mat.clearCoat.intensity = 0.14; mat.clearCoat.roughness = 0.42;
+          } else {
+            mat.roughness = 0.82; mat.clearCoat.isEnabled = false;
+          }
+        };
+        const frontSub = params.Socket_88 || '360gsm Premium Blockout';
+        const backSub = (params.Socket_112 === 'Same as Front' || !params.Socket_112) ? frontSub : params.Socket_112;
+
+        for (const [mname, mat] of Object.entries(matCache)) {
+          if (mat._isCassetteMetal) {
+            if (isBlack) {
+              mat.albedoColor = new BABYLON.Color3(0.07, 0.075, 0.085);
+              mat.metallic = 0.32; mat.roughness = 0.44;
+            } else {
+              const isCap = mname.toLowerCase().includes('satincap');
+              mat.albedoColor = isCap ? new BABYLON.Color3(0.70, 0.72, 0.75) : new BABYLON.Color3(0.80, 0.82, 0.85);
+              mat.metallic = isCap ? 0.74 : 0.88; mat.roughness = isCap ? 0.34 : 0.25;
+            }
+          }
+          if (mat._isGreyback) {
+            const isClassicWhite = String(frontSub).toLowerCase().includes('classic white');
+            mat.albedoColor = isClassicWhite ? new BABYLON.Color3(0.88, 0.89, 0.90) : new BABYLON.Color3(0.24, 0.25, 0.27);
+          }
+          if (mat._isFrontPrint) {
+            applySubstrate(mat, frontSub);
+            const showGrid = params.Socket_107 !== false;
+            mat.albedoTexture = showGrid ? tex : null;
+            const c = Array.isArray(params.Socket_108) ? params.Socket_108 : [1, 1, 1, 1];
+            mat.albedoColor = new BABYLON.Color3(linToSrgb(c[0]), linToSrgb(c[1]), linToSrgb(c[2]));
+          }
+          if (mat._isBackPrint) {
+            applySubstrate(mat, backSub);
+            const showGrid = params.Socket_116 !== false;
+            mat.albedoTexture = showGrid ? tex : null;
+            const c = Array.isArray(params.Socket_117) ? params.Socket_117 : [1, 1, 1, 1];
+            mat.albedoColor = new BABYLON.Color3(linToSrgb(c[0]), linToSrgb(c[1]), linToSrgb(c[2]));
+          }
+        }
+      },
     }).catch(err => {
       console.error(err);
       const el = document.getElementById('loading');

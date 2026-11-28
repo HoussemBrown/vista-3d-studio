@@ -1446,6 +1446,7 @@ function deleteGeometry(mIn, delFn) {
 function subdivideSurface(mIn, levels) {
   if (!mIn) return null;
   let cur = cloneMesh(mIn);
+  if (typeof globalThis !== 'undefined' && globalThis.__GN_FAST_PREVIEW) return cur;
   const n = Math.max(0, Math.min(2, Math.round(levels || 0)));
   if (n === 0 || !cur.indices.length) return cur;
   for (let l = 0; l < n; l++) {
@@ -2417,13 +2418,7 @@ export function buildMesh(_params) {
 };
   const params = _params || {};
   const MENUS = {"Standard Tablecloth": 0, "Stretch Tablecloth": 1, "Fabric (Loose)": 0, "Vinyl (Semi-Rigid)": 1, "Plastic (Rigid)": 2, "Square Corners": 0, "Rounded Corners": 1, "Zippered-Back (Closed)": 0, "Open-Back (Curved Cutout)": 1, "Metric (cm)": 0, "Metric (m)": 1, "Imperial (in)": 2, "Imperial (ft)": 3, "Shader mode": 0, "UV mode": 1, "Full Printing": 0, "Limited Printing (Front Drop)": 1, "Custom (Manual)": 0, "160 x 160 cm / 63 x 63 in (Rectangle)": 1, "160 x 200 cm / 63 x 79 in (Rectangle)": 2, "150 x 200 cm / 59 x 79 in (Rectangle)": 3, "150 x 260 cm / 59 x 102 in (Rectangle)": 4, "150 x 320 cm / 59 x 126 in (Rectangle)": 5, "150 x 380 cm / 59 x 150 in (Rectangle)": 6, "\u00d8 160 cm / 63 in (Round)": 7, "\u00d8 190 cm / 75 in (Round)": 8, "\u00d8 230 cm / 91 in (Round)": 9, "\u00d8 260 cm / 102 in (Round)": 10, "\u00d8 280 cm / 110 in (Round)": 11, "\u00d8 300 cm / 118 in (Round)": 12, "Rectangle": 0, "Round": 1};
-  const asNum = (v) => {
-    if (typeof v === 'string') {
-      const i = MENUS[v];
-      return i === undefined ? v : i;
-    }
-    return v;
-  };
+  const asNum = (v) => v;
   const gIn = new Proxy({}, { get(_t, k) {
     const key = String(k);
     if (key in params) return asNum(params[key]);

@@ -1177,6 +1177,7 @@ function deleteGeometry(mIn, delFn) {
 function subdivideSurface(mIn, levels) {
   if (!mIn) return null;
   let cur = cloneMesh(mIn);
+  if (typeof globalThis !== 'undefined' && globalThis.__GN_FAST_PREVIEW) return cur;
   const n = Math.max(0, Math.min(2, Math.round(levels || 0)));
   if (n === 0 || !cur.indices.length) return cur;
   for (let l = 0; l < n; l++) {
@@ -2059,13 +2060,7 @@ export function buildMesh(_params) {
 };
   const params = _params || {};
   const MENUS = {"mm": 0, "cm": 1, "m": 2, "in": 3, "A4 (210 x 297 mm)": 0, "A3 (297 x 420 mm)": 1, "Custom (Manual)": 2, "Silver": 0, "Black": 1, "Matte Vinyl (340g)": 0, "Anti-Scratch Semi-Gloss": 1, "Shader mode": 0, "UV mode": 1, "All-Over Bleed": 0, "Safe Margin Zone": 1, "Centered Graphic": 2, "Economy": 0, "Standard": 1, "Premium": 2, "Double Sided": 3, "Outdoor": 4, "Interchangeable": 5, "60 x 165 cm": 0, "85 x 200 cm": 1, "85 x 206 cm": 2, "100 x 200 cm": 3, "118 x 206 cm": 4, "310gsm Classic White": 0, "310gsm Blockout Greyback": 1, "360gsm Premium Blockout": 2, "360gsm Varnish Semi-Gloss": 3, "Same as Front": 0, "Both Sides": 0, "Front Banner Only": 1, "Back Banner Only": 2};
-  const asNum = (v) => {
-    if (typeof v === 'string') {
-      const i = MENUS[v];
-      return i === undefined ? v : i;
-    }
-    return v;
-  };
+  const asNum = (v) => v;
   const gIn = new Proxy({}, { get(_t, k) {
     const key = String(k);
     if (key in params) return asNum(params[key]);

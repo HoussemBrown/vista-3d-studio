@@ -212,6 +212,18 @@
       camDefaults: { alpha: Math.PI * 0.30, beta: Math.PI * 0.38, radiusScale: 2.35 },
     });
 
+    const isCustomOrStretch = p => p.Socket_176 === 'Custom (Manual)' || p.Socket_125 === 'Stretch Tablecloth';
+    const isStandard = p => p.Socket_125 !== 'Stretch Tablecloth';
+    const isStretch = p => p.Socket_125 === 'Stretch Tablecloth';
+    const unitToMeters = u => {
+      u = u || 'Metric (cm)';
+      if (u.includes('(m)')) return 1.0;
+      if (u.includes('(in)')) return 0.0254;
+      if (u.includes('(ft)')) return 0.3048;
+      return 0.01; // cm
+    };
+    let prevUnit = 'Metric (cm)';
+
     VistaGNBridge.mountGNModule({
       studio,
       gnModule,
@@ -219,11 +231,120 @@
       artworkTitle: 'VISTA TABLECLOTH',
       artworkSubtitle: 'PRD-8RMPKQSG · 1:1 Blender Geometry Nodes',
       artworkTheme: 'linen',
-      colorParamMap: {
-        Socket_162: { mat: 'tablecloth', toggle: 'Socket_161' },
-        Socket_164: { mat: 'runner', toggle: 'Socket_163' },
-      },
+      spectraSocket: 'Socket_178',
       radiusScale: 2.55,
+      hiddenSockets: ['Socket_155', 'Socket_188'], // External SVG object & fixed-level subdiv
+      shaderOnlySockets: ['Socket_161', 'Socket_162', 'Socket_163', 'Socket_164', 'Socket_178', 'Socket_183'],
+      frontDropSplit: p => p.Socket_179 === 'Limited Printing (Front Drop)',
+      sliderOverrides: {
+        Socket_129: p => { const m = unitToMeters(p.Socket_174); return { mn: +(0.50/m).toFixed(2), mx: +(3.60/m).toFixed(2), step: m >= 0.3 ? 0.05 : 1 }; },
+        Socket_130: p => { const m = unitToMeters(p.Socket_174); return { mn: +(0.40/m).toFixed(2), mx: +(2.00/m).toFixed(2), step: m >= 0.3 ? 0.05 : 1 }; },
+        Socket_131: p => { const m = unitToMeters(p.Socket_174); return { mn: +(0.40/m).toFixed(2), mx: +(1.20/m).toFixed(2), step: m >= 0.3 ? 0.05 : 1 }; },
+        Socket_132: p => { const m = unitToMeters(p.Socket_174); return { mn: +(0.15/m).toFixed(2), mx: +(1.20/m).toFixed(2), step: m >= 0.3 ? 0.05 : 1 }; },
+        Socket_134: { mn: 0, mx: 5, step: 1 },          // Table Base Type (0..5)
+        Socket_135: { mn: 0.01, mx: 0.08, step: 0.002 },
+        Socket_136: { mn: 0.0005, mx: 0.012, step: 0.0005 },
+        Socket_180: { mn: 0.25, mx: 4.0, step: 0.05 },  // UV Scale
+        Socket_181: { mn: 0, mx: 3, step: 1 },          // Rotate 90° steps
+        Socket_189: { mn: 0.0005, mx: 0.008, step: 0.0002 },
+      },
+      controlRules: {
+        Socket_176: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_184: { active: isCustomOrStretch, hint: 'Custom size', unlock: p => { p.Socket_176 = 'Custom (Manual)'; } },
+        Socket_129: { active: isCustomOrStretch, hint: 'Custom size', unlock: p => { p.Socket_176 = 'Custom (Manual)'; } },
+        Socket_130: { active: p => isCustomOrStretch(p) && p.Socket_184 !== 'Round', hint: 'Custom Rect', unlock: p => { p.Socket_176 = 'Custom (Manual)'; p.Socket_184 = 'Rectangle'; } },
+        Socket_132: { active: p => isStandard(p) && p.Socket_176 === 'Custom (Manual)', hint: 'Custom size', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; p.Socket_176 = 'Custom (Manual)'; } },
+        Socket_134: { active: p => !p.Socket_165, hint: 'Unlock Base', unlock: p => { p.Socket_165 = false; } },
+        Socket_137: { active: p => isStandard(p) && p.Socket_176 === 'Custom (Manual)', hint: 'Custom size', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; p.Socket_176 = 'Custom (Manual)'; } },
+        Socket_139: { active: p => isStandard(p) && p.Socket_176 === 'Custom (Manual)' && p.Socket_137 === 'Rounded Corners', hint: 'Custom Round', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; p.Socket_176 = 'Custom (Manual)'; p.Socket_137 = 'Rounded Corners'; } },
+        // Drape & Side folds: Standard only
+        Socket_185: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_193: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_140: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_138: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_191: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_192: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_141: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_186: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_187: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_190: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_142: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_143: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_144: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_145: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_146: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_147: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_148: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_149: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_150: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        Socket_172: { active: isStandard, hint: 'Standard only', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; } },
+        // Runner controls
+        Socket_152: { active: p => isStandard(p) && !!p.Socket_151, hint: 'Enable Runner', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; p.Socket_151 = true; } },
+        Socket_153: { active: p => isStandard(p) && !!p.Socket_151, hint: 'Enable Runner', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; p.Socket_151 = true; } },
+        Socket_154: { active: p => isStandard(p) && !!p.Socket_151, hint: 'Enable Runner', unlock: p => { p.Socket_125 = 'Standard Tablecloth'; p.Socket_151 = true; } },
+        // Stretch controls
+        Socket_157: { active: isStretch, hint: 'Stretch only', unlock: p => { p.Socket_125 = 'Stretch Tablecloth'; } },
+        Socket_158: { active: p => isStretch(p) && p.Socket_157 !== 'Open-Back (Curved Cutout)', hint: 'Stretch Zipper', unlock: p => { p.Socket_125 = 'Stretch Tablecloth'; p.Socket_157 = 'Zippered-Back (Closed)'; } },
+        Socket_159: { active: isStretch, hint: 'Stretch only', unlock: p => { p.Socket_125 = 'Stretch Tablecloth'; } },
+        Socket_160: { active: isStretch, hint: 'Stretch only', unlock: p => { p.Socket_125 = 'Stretch Tablecloth'; } },
+      },
+      onParamChange: (id, params, { syncAllWidgets, studio }) => {
+        if (id === 'Socket_178') {
+          studio.state.viewMode = params.Socket_178 === 'UV mode' ? 'uv' : 'pbr';
+          document.querySelectorAll('.mode-btn[data-mode]').forEach(b =>
+            b.classList.toggle('active', b.dataset.mode === studio.state.viewMode)
+          );
+        }
+        // Keep physical dimensions identical when switching cm / m / in / ft!
+        if (id === 'Socket_174') {
+          const ratio = unitToMeters(prevUnit) / unitToMeters(params.Socket_174);
+          prevUnit = params.Socket_174;
+          for (const sid of ['Socket_129', 'Socket_130', 'Socket_131', 'Socket_132']) {
+            if (typeof params[sid] === 'number') params[sid] = +(params[sid] * ratio).toFixed(3);
+          }
+          syncAllWidgets();
+        }
+      },
+      applyShaderParams: ({ params, matCache, tex, linToSrgb }) => {
+        const useCustomCloth = !!params.Socket_161;
+        const showGrid = params.Socket_183 !== false;
+        const cCloth = Array.isArray(params.Socket_162) ? params.Socket_162 : [0.85, 0.85, 0.85, 1];
+        const cRun = Array.isArray(params.Socket_164) ? params.Socket_164 : [0.08, 0.14, 0.30, 1];
+        const useRunnerSolid = !!params.Socket_163;
+        const rigid = String(params.Socket_126 || 'Fabric').toLowerCase();
+
+        for (const [mname, mat] of Object.entries(matCache)) {
+          if (mat._isPrintable || mat._isTableclothBlank) {
+            // Adjust material sheen/roughness for Fabric vs Vinyl vs Plastic rigidity!
+            if (rigid.includes('plastic')) {
+              mat.roughness = 0.28; mat.sheen.isEnabled = false; mat.clearCoat.isEnabled = true; mat.clearCoat.intensity = 0.45;
+            } else if (rigid.includes('vinyl')) {
+              mat.roughness = 0.48; mat.sheen.isEnabled = false; mat.clearCoat.isEnabled = true; mat.clearCoat.intensity = 0.18;
+            } else {
+              mat.roughness = 0.90; mat.sheen.isEnabled = true; mat.sheen.intensity = 0.32; mat.clearCoat.isEnabled = false;
+            }
+          }
+          if (mat._isTableclothBlank) {
+            mat.albedoTexture = null;
+            mat.albedoColor = useCustomCloth
+              ? new BABYLON.Color3(linToSrgb(cCloth[0]), linToSrgb(cCloth[1]), linToSrgb(cCloth[2]))
+              : new BABYLON.Color3(0.93, 0.93, 0.91);
+          } else if (mat._isPrintable) {
+            if (useCustomCloth || !showGrid) {
+              mat.albedoTexture = null;
+              mat.albedoColor = useCustomCloth
+                ? new BABYLON.Color3(linToSrgb(cCloth[0]), linToSrgb(cCloth[1]), linToSrgb(cCloth[2]))
+                : new BABYLON.Color3(0.93, 0.93, 0.91);
+            } else {
+              mat.albedoTexture = tex;
+              mat.albedoColor = new BABYLON.Color3(1, 1, 1);
+            }
+          } else if (mat._isRunner) {
+            mat.albedoColor = new BABYLON.Color3(linToSrgb(cRun[0]), linToSrgb(cRun[1]), linToSrgb(cRun[2]));
+            mat.albedoTexture = useRunnerSolid ? null : null;
+          }
+        }
+      },
     }).catch(err => {
       console.error(err);
       const el = document.getElementById('loading');

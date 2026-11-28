@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roller Banner (PRD-VTBJFOPH) — Vista 3D Studio</title>
+  <link rel="stylesheet" href="studio_shell.css" />
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+  <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
+  <script src="https://cdn.babylonjs.com/serializers/babylonjs.serializers.min.js"></script>
+  <script src="studio_shell.js"></script>
+</head>
+<body>
+  <div class="app">
+    <div class="viewport-wrap" id="viewport-wrap">
+      <canvas id="renderCanvas"></canvas>
+
+      <div class="frame-overlay visible" id="frame-overlay">
+        <div class="frame-mask" id="fm-top"></div>
+        <div class="frame-mask" id="fm-bottom"></div>
+        <div class="frame-mask" id="fm-left"></div>
+        <div class="frame-mask" id="fm-right"></div>
+        <div class="frame-box" id="frame-box">
+          <div class="frame-thirds-v"></div>
+          <div class="frame-thirds-h"></div>
+          <div class="frame-label" id="frame-label">SNAPSHOT FRAME · 1:1 · 2048 × 2048 px · 50mm</div>
+        </div>
+      </div>
+
+      <div class="hud-top">
+        <div class="title-pill">
+          <div class="product-tabs" id="product-tabs"></div>
+          <div class="title-row">
+            <h1>Roller Banner</h1>
+            <span class="badge badge-spectra">SPECTRA</span>
+            <span class="badge badge-ok">6 Real Blender Presets</span>
+            <span class="badge badge-eng">Zero Blender Server</span>
+          </div>
+          <div class="subtitle">PRD-VTBJFOPH · Exact Blender Economy, Standard, Premium, Double Sided & Outdoor Stands</div>
+        </div>
+        <div class="stats-box">
+          PRESET: <b id="stat-preset">—</b><br />
+          VERTS: <b id="stat-verts">—</b> · FILE: <b id="stat-size">—</b><br />
+          DIMS: <b id="stat-dims">—</b> · <b id="stat-fps">60</b> FPS
+        </div>
+      </div>
+
+      <div class="mode-bar">
+        <button class="mode-btn active" data-mode="pbr">PBR</button>
+        <button class="mode-btn" data-mode="uv">SPECTRA UV</button>
+        <button class="mode-btn" data-mode="wire">WIRE</button>
+        <div class="mode-sep"></div>
+        <button class="mode-btn" id="btn-turntable">TURNTABLE</button>
+        <button class="mode-btn" id="btn-frame">REFRAME</button>
+        <div class="mode-sep"></div>
+        <button class="mode-btn active" id="btn-guide">FRAME GUIDE</button>
+      </div>
+
+      <!-- Bottom-Left Floating Studio, Lighting, Camera & 2K/4K Snapshot -->
+      <div class="studio-dock">
+        <div class="studio-popover" id="studio-popover">
+          <div class="pop-head">
+            <span>Studio Environment &amp; Lighting</span>
+            <button class="reset-btn" id="btn-close-studio" style="padding:2px 7px;font-size:11px;">✕</button>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Studio Environment (IBL)</span></div>
+            <select id="env-select">
+              <option value="studio">Babylon Photo Studio (.env)</option>
+              <option value="neutral">Soft Neutral Room (.env)</option>
+              <option value="photo_loft">Photo Studio Loft (1K .hdr)</option>
+              <option value="warehouse">Warm Warehouse (1K .hdr)</option>
+            </select>
+          </div>
+          <label class="file-btn">
+            Load Custom .HDR or .ENV File
+            <input type="file" id="hdri-upload" accept=".hdr,.env" style="display:none" />
+          </label>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Environment Rotation</span><span class="val" id="val-envrot">35°</span></div>
+            <input type="range" id="rng-envrot" min="0" max="360" step="1" value="35" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Environment Intensity</span><span class="val" id="val-envint">0.55</span></div>
+            <input type="range" id="rng-envint" min="0" max="2.5" step="0.05" value="0.55" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Sun / Key Intensity</span><span class="val" id="val-keyint">2.60</span></div>
+            <input type="range" id="rng-keyint" min="0" max="8.0" step="0.1" value="2.60" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Sun Angle</span><span class="val" id="val-keyang">32°</span></div>
+            <input type="range" id="rng-keyang" min="0" max="360" step="1" value="32" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Sun Elevation</span><span class="val" id="val-keyelev">58°</span></div>
+            <input type="range" id="rng-keyelev" min="12" max="88" step="1" value="58" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Exposure</span><span class="val" id="val-exp">1.18</span></div>
+            <input type="range" id="rng-exp" min="0.4" max="2.2" step="0.02" value="1.18" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Contrast</span><span class="val" id="val-contrast">1.04</span></div>
+            <input type="range" id="rng-contrast" min="0.7" max="1.6" step="0.02" value="1.04" />
+          </div>
+          <div class="toggle-row">
+            <label for="chk-ao">Ambient Occlusion (SSAO2)</label>
+            <input type="checkbox" id="chk-ao" checked />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>AO Strength</span><span class="val" id="val-aostr">1.05</span></div>
+            <input type="range" id="rng-aostr" min="0.0" max="2.2" step="0.05" value="1.05" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Ground Shadow</span><span class="val" id="val-shad">0.35</span></div>
+            <input type="range" id="rng-shad" min="0" max="0.8" step="0.02" value="0.35" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Background</span></div>
+            <select id="bg-select">
+              <option value="studio">Studio Soft Gradient</option>
+              <option value="vista">Vista White (#F8F8F8)</option>
+              <option value="mid">Mid Neutral</option>
+              <option value="dark">Dark Studio</option>
+            </select>
+          </div>
+
+          <div class="pop-head" style="margin-top:4px;"><span>Camera Lens &amp; Depth of Field</span></div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Focal Length (35mm eq.)</span><span class="val" id="val-focal">50 mm</span></div>
+            <input type="range" id="rng-focal" min="20" max="135" step="1" value="50" />
+          </div>
+          <div class="toggle-row">
+            <label for="chk-dof">Depth of Field (Bokeh DoF)</label>
+            <input type="checkbox" id="chk-dof" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Aperture (f-stop)</span><span class="val" id="val-fstop">f/2.8</span></div>
+            <input type="range" id="rng-fstop" min="1.2" max="16" step="0.2" value="2.8" />
+          </div>
+          <div class="toggle-row">
+            <label for="chk-autofocus">Auto-Focus on Product</label>
+            <input type="checkbox" id="chk-autofocus" checked />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Focus Distance</span><span class="val" id="val-fdist">2.50 m</span></div>
+            <input type="range" id="rng-fdist" min="0.2" max="8.0" step="0.05" value="2.50" />
+          </div>
+
+          <div class="pop-head" style="margin-top:4px;"><span>Snapshot Framing &amp; Resolution</span></div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Frame Aspect Ratio</span></div>
+            <select id="snap-aspect">
+              <option value="1:1" selected>1:1 Square (PIM / E-Commerce)</option>
+              <option value="4:5">4:5 Portrait (Vertical Banner)</option>
+              <option value="3:4">3:4 Studio Portrait</option>
+              <option value="16:9">16:9 Landscape (Web Hero)</option>
+              <option value="viewport">Full Viewport</option>
+            </select>
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-label"><span>Snapshot Resolution</span></div>
+            <select id="snap-res">
+              <option value="1024">1K (1024 px)</option>
+              <option value="2048" selected>2K Ultra-Sharp (2048 px)</option>
+              <option value="3840">4K Print-Ready (3840 px)</option>
+            </select>
+          </div>
+          <div class="toggle-row">
+            <label for="chk-guide">Show Camera Frame Guide</label>
+            <input type="checkbox" id="chk-guide" checked />
+          </div>
+          <div class="toggle-row">
+            <label for="chk-snap-trans">Transparent PNG Snapshot</label>
+            <input type="checkbox" id="chk-snap-trans" />
+          </div>
+        </div>
+        <div class="dock-row">
+          <button class="studio-toggle" id="btn-studio-dock">☀ Studio &amp; Camera</button>
+          <button class="studio-toggle" id="btn-snapshot" style="border-color:rgba(59,130,246,0.55);color:#bfdbfe;">📷 Snapshot PNG</button>
+          <button class="export-btn" id="btn-export-glb">⬇ Export .GLB</button>
+        </div>
+      </div>
+
+      <div class="loading-overlay visible" id="loading">Loading Roller Banner...</div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span>RB_RollerBanner Controls</span>
+        <button class="reset-btn" id="btn-reset">Reset</button>
+      </div>
+      <div class="sidebar-body">
+        <details class="section" open>
+          <summary>1. PIM Size &amp; Cassette Type</summary>
+          <div class="section-content">
+            <div class="ctrl-row">
+              <div class="ctrl-label"><span>Cassette &amp; Size Preset</span></div>
+              <select id="preset-select"></select>
+            </div>
+          </div>
+        </details>
+
+        <details class="section" open>
+          <summary>2. Cassette Hardware &amp; Substrate</summary>
+          <div class="section-content">
+            <div class="ctrl-row">
+              <div class="ctrl-label"><span>Cassette Colour</span></div>
+              <select id="rb-cassette-col">
+                <option value="silver" selected>Anodized Silver Aluminium</option>
+                <option value="black">Matte Black Powder-Coat</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <div class="ctrl-label"><span>Substrate &amp; Coating</span></div>
+              <select id="rb-finish">
+                <option value="matte" selected>310gsm Blockout Matte Vinyl</option>
+                <option value="satin">360gsm Varnish Semi-Gloss</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <details class="section" open>
+          <summary>3. Print, UV &amp; Spectra Pass</summary>
+          <div class="section-content">
+            <div class="toggle-row">
+              <label for="chk-grid">Show Color Grid / Artwork</label>
+              <input type="checkbox" id="chk-grid" checked />
+            </div>
+            <div class="ctrl-row">
+              <div class="ctrl-label"><span>UV Scale</span><span class="val" id="uv-scale-val">1.00</span></div>
+              <input type="range" id="uv-scale" min="0.25" max="4" step="0.05" value="1" />
+            </div>
+            <div class="toggle-row">
+              <label for="chk-flip-x">Flip UV-X</label>
+              <input type="checkbox" id="chk-flip-x" />
+            </div>
+            <label class="file-btn">
+              Upload Custom Print Artwork (PNG/JPG)
+              <input type="file" id="artwork-upload" accept="image/*" style="display:none" />
+            </label>
+          </div>
+        </details>
+      </div>
+      <div class="footer-note">
+        Real Blender 5.2 baked mesh · Babylon.js 7 Studio · Orbit: Left-drag · Pan: Right-drag · Zoom: Scroll.
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    function updateRollerMaterials(st) {
+      const cassCol = document.getElementById('rb-cassette-col').value;
+      const finish = document.getElementById('rb-finish').value;
+      const showPrint = document.getElementById('chk-grid').checked;
+      const scale = parseFloat(document.getElementById('uv-scale').value);
+      const flipX = document.getElementById('chk-flip-x').checked;
+
+      st.spectraUVMat.setFloat('uScale', scale);
+      st.spectraUVMat.setFloat('uFlipX', flipX ? 1.0 : 0.0);
+
+      const activeTex = st.customArtworkTex || st.defaultPrintTex;
+      if (activeTex) {
+        activeTex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+        activeTex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+        activeTex.uScale = flipX ? -scale : scale;
+        activeTex.vScale = scale;
+        activeTex.uOffset = flipX ? 1 : 0;
+      }
+
+      for (const [mname, list] of Object.entries(st.meshesByMat)) {
+        const isPrint = mname === 'RB_Print_Front' || mname === 'RB_Print_Back';
+        if (mname === 'RB_Aluminium' || mname === 'RB_SatinCap') {
+          for (const mesh of list) {
+            const om = mesh._origMat;
+            if (cassCol === 'black') {
+              om.albedoColor = new BABYLON.Color3(0.065, 0.070, 0.078);
+              om.metallic = 0.28; om.roughness = 0.48;
+            } else {
+              om.albedoColor = mname === 'RB_Aluminium' ? new BABYLON.Color3(0.78, 0.80, 0.83) : new BABYLON.Color3(0.68, 0.70, 0.74);
+              om.metallic = mname === 'RB_Aluminium' ? 0.82 : 0.70;
+              om.roughness = mname === 'RB_Aluminium' ? 0.30 : 0.36;
+            }
+          }
+        }
+        if (isPrint) {
+          for (const mesh of list) {
+            const om = mesh._origMat;
+            const gloss = finish === 'satin';
+            om.roughness = gloss ? 0.36 : 0.86;
+            om.specularIntensity = gloss ? 0.65 : 0.14;
+            om.metallicF0Factor = gloss ? 0.45 : 0.10;
+            om.clearCoat.isEnabled = gloss;
+            om.clearCoat.intensity = gloss ? 0.50 : 0.0;
+            om.clearCoat.roughness = 0.24;
+          }
+        }
+        for (const mesh of list) {
+          if (st.viewMode === 'wire') mesh.material = st.wireMat;
+          else if (st.viewMode === 'uv') mesh.material = isPrint ? st.spectraUVMat : st.holdoutMat;
+          else if (isPrint) {
+            if (showPrint) {
+              const pm = mesh._origMat;
+              if (activeTex && pm.albedoTexture !== activeTex) pm.albedoTexture = activeTex;
+              mesh.material = pm;
+            } else {
+              mesh.material = st.blankMatRef || mesh._origMat;
+            }
+          } else {
+            mesh.material = mesh._origMat;
+          }
+        }
+      }
+    }
+
+    const studio = createVistaStudio({
+      key: 'roller-banner',
+      title: 'Roller Banner',
+      prdId: 'PRD-VTBJFOPH',
+      manifestUrl: 'assets/roller/manifest.json',
+      camDefaults: { alpha: Math.PI * 0.36, beta: Math.PI * 0.44, radiusScale: 2.35 },
+      onMaterials: (st) => updateRollerMaterials(st),
+      onReset: () => {
+        document.getElementById('rb-cassette-col').value = 'silver';
+        document.getElementById('rb-finish').value = 'matte';
+        document.getElementById('chk-grid').checked = true;
+        document.getElementById('uv-scale').value = '1';
+        document.getElementById('uv-scale-val').textContent = '1.00';
+        document.getElementById('chk-flip-x').checked = false;
+      }
+    });
+
+    document.getElementById('rb-cassette-col').addEventListener('change', () => updateRollerMaterials(studio.state));
+    document.getElementById('rb-finish').addEventListener('change', () => updateRollerMaterials(studio.state));
+    document.getElementById('chk-grid').addEventListener('change', () => updateRollerMaterials(studio.state));
+    document.getElementById('uv-scale').addEventListener('input', (e) => {
+      document.getElementById('uv-scale-val').textContent = parseFloat(e.target.value).toFixed(2);
+      updateRollerMaterials(studio.state);
+    });
+    document.getElementById('chk-flip-x').addEventListener('change', () => updateRollerMaterials(studio.state));
+  </script>
+</body>
+</html>

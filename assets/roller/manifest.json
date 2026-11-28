@@ -1,0 +1,79 @@
+{
+  "assetName": "Roller Banner",
+  "prdId": "PRD-VTBJFOPH",
+  "spectra": true,
+  "presets": [
+    {
+      "id": "economy_85x200",
+      "label": "Economy \u00b7 85 \u00d7 200 cm",
+      "file": "assets/roller/roller_economy_85x200.glb",
+      "verts": 20176,
+      "sizeKB": 914.9,
+      "dimsCm": [
+        88.5,
+        28.4,
+        212.1
+      ]
+    },
+    {
+      "id": "standard_85x200",
+      "label": "Standard \u00b7 85 \u00d7 200 cm",
+      "file": "assets/roller/roller_standard_85x200.glb",
+      "verts": 8340,
+      "sizeKB": 650.2,
+      "dimsCm": [
+        89.7,
+        33.0,
+        212.1
+      ]
+    },
+    {
+      "id": "standard_100x200",
+      "label": "Standard \u00b7 100 \u00d7 200 cm",
+      "file": "assets/roller/roller_standard_100x200.glb",
+      "verts": 8340,
+      "sizeKB": 649.8,
+      "dimsCm": [
+        104.7,
+        33.0,
+        212.1
+      ]
+    },
+    {
+      "id": "premium_85x206",
+      "label": "Premium \u00b7 85 \u00d7 206 cm",
+      "file": "assets/roller/roller_premium_85x206.glb",
+      "verts": 7952,
+      "sizeKB": 639.6,
+      "dimsCm": [
+        90.0,
+        18.8,
+        216.0
+      ]
+    },
+    {
+      "id": "double_85x206",
+      "label": "Double Sided \u00b7 85 \u00d7 206 cm",
+      "file": "assets/roller/roller_double_85x206.glb",
+      "verts": 14604,
+      "sizeKB": 649.7,
+      "dimsCm": [
+        90.2,
+        22.0,
+        216.5
+      ]
+    },
+    {
+      "id": "outdoor_85x206",
+      "label": "Outdoor \u00b7 85 \u00d7 206 cm",
+      "file": "assets/roller/roller_outdoor_85x206.glb",
+      "verts": 41621,
+      "sizeKB": 1465.6,
+      "dimsCm": [
+        90.6,
+        55.2,
+        217.6
+      ]
+    }
+  ]
+}

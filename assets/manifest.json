@@ -1,0 +1,57 @@
+{
+  "assetName": "Classic Shipping Box",
+  "prdId": "PRD-0ERPXO8T0",
+  "epicId": "NPIB-67694",
+  "spectra": true,
+  "rigType": "13-Bone Rigid Hinge Armature",
+  "presets": [
+    {
+      "id": "30x22x15",
+      "label": "30 x 22 x 15 cm",
+      "file": "assets/shipping_box_rigged_30x22x15.glb",
+      "verts": 4960,
+      "sizeKB": 842.2,
+      "dimsCm": [
+        30.4,
+        22.4,
+        15.4
+      ]
+    },
+    {
+      "id": "30x30x20",
+      "label": "30 x 30 x 20 cm",
+      "file": "assets/shipping_box_rigged_30x30x20.glb",
+      "verts": 6968,
+      "sizeKB": 846.9,
+      "dimsCm": [
+        30.4,
+        30.4,
+        20.4
+      ]
+    },
+    {
+      "id": "40x30x20",
+      "label": "40 x 30 x 20 cm",
+      "file": "assets/shipping_box_rigged_40x30x20.glb",
+      "verts": 8024,
+      "sizeKB": 850.0,
+      "dimsCm": [
+        40.2,
+        30.2,
+        20.6
+      ]
+    },
+    {
+      "id": "50x40x30",
+      "label": "50 x 40 x 30 cm",
+      "file": "assets/shipping_box_rigged_50x40x30.glb",
+      "verts": 10364,
+      "sizeKB": 850.4,
+      "dimsCm": [
+        50.4,
+        40.4,
+        30.4
+      ]
+    }
+  ]
+}

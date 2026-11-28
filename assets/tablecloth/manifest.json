@@ -1,0 +1,67 @@
+{
+  "assetName": "Modular Tablecloth",
+  "prdId": "PRD-8RMPKQSG",
+  "spectra": true,
+  "presets": [
+    {
+      "id": "std_rect_150x260",
+      "label": "Standard \u00b7 150 \u00d7 260 cm (Rect)",
+      "file": "assets/tablecloth/tablecloth_std_rect_150x260.glb",
+      "verts": 45211,
+      "sizeKB": 552.9,
+      "dimsCm": [
+        185.3,
+        74.8,
+        74.1
+      ]
+    },
+    {
+      "id": "std_rect_160x200",
+      "label": "Standard \u00b7 160 \u00d7 200 cm (Rect)",
+      "file": "assets/tablecloth/tablecloth_std_rect_160x200.glb",
+      "verts": 39352,
+      "sizeKB": 529.5,
+      "dimsCm": [
+        125.6,
+        85.5,
+        74.1
+      ]
+    },
+    {
+      "id": "std_round_230",
+      "label": "Standard \u00b7 \u00d8 230 cm (Round)",
+      "file": "assets/tablecloth/tablecloth_std_round_230.glb",
+      "verts": 51813,
+      "sizeKB": 567.6,
+      "dimsCm": [
+        173.2,
+        173.5,
+        74.3
+      ]
+    },
+    {
+      "id": "stretch_zippered",
+      "label": "Stretch \u00b7 Zippered-Back (Closed)",
+      "file": "assets/tablecloth/tablecloth_stretch_zippered.glb",
+      "verts": 29975,
+      "sizeKB": 409.8,
+      "dimsCm": [
+        120.0,
+        60.5,
+        74.0
+      ]
+    },
+    {
+      "id": "stretch_open_back",
+      "label": "Stretch \u00b7 Open-Back (Cutout)",
+      "file": "assets/tablecloth/tablecloth_stretch_open_back.glb",
+      "verts": 26081,
+      "sizeKB": 385.3,
+      "dimsCm": [
+        120.0,
+        60.0,
+        74.0
+      ]
+    }
+  ]
+}

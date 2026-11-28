@@ -92,7 +92,7 @@ html, body {
 .stats-box b { color: #fff; }
 
 .mode-bar {
-  position: absolute; left: 16px; top: 132px;
+  position: absolute; left: 16px; top: 152px;
   display: flex; flex-direction: column; gap: 5px;
   background: rgba(22,25,34,0.88); backdrop-filter: blur(10px);
   border: 1px solid var(--border); border-radius: 10px; padding: 6px; z-index: 6;

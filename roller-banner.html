@@ -10,6 +10,7 @@
   <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
   <script src="https://cdn.babylonjs.com/serializers/babylonjs.serializers.min.js"></script>
   <script src="studio_shell.js"></script>
+  <script src="gn_studio_bridge.js"></script>
 </head>
 <body>
   <div class="app">
@@ -34,10 +35,10 @@
           <div class="title-row">
             <h1>Roller Banner</h1>
             <span class="badge badge-spectra">SPECTRA</span>
-            <span class="badge badge-ok">6 Real Blender Presets</span>
+            <span class="badge badge-ok">1:1 Live GN Compiler</span>
             <span class="badge badge-eng">Zero Blender Server</span>
           </div>
-          <div class="subtitle">PRD-VTBJFOPH · Exact Blender Economy, Standard, Premium, Double Sided & Outdoor Stands</div>
+          <div class="subtitle">PRD-VTBJFOPH · Live Compiled Blender 5.2 RB_RollerBanner (47 CAD Parts · All GN Controls)</div>
         </div>
         <div class="stats-box">
           PRESET: <b id="stat-preset">—</b><br />
@@ -189,158 +190,43 @@
 
     <aside class="sidebar">
       <div class="sidebar-header">
-        <span>RB_RollerBanner Controls</span>
+        <span>RB_RollerBanner (Blender GN)</span>
         <button class="reset-btn" id="btn-reset">Reset</button>
       </div>
-      <div class="sidebar-body">
-        <details class="section" open>
-          <summary>1. PIM Size &amp; Cassette Type</summary>
-          <div class="section-content">
-            <div class="ctrl-row">
-              <div class="ctrl-label"><span>Cassette &amp; Size Preset</span></div>
-              <select id="preset-select"></select>
-            </div>
-          </div>
-        </details>
-
-        <details class="section" open>
-          <summary>2. Cassette Hardware &amp; Substrate</summary>
-          <div class="section-content">
-            <div class="ctrl-row">
-              <div class="ctrl-label"><span>Cassette Colour</span></div>
-              <select id="rb-cassette-col">
-                <option value="silver" selected>Anodized Silver Aluminium</option>
-                <option value="black">Matte Black Powder-Coat</option>
-              </select>
-            </div>
-            <div class="ctrl-row">
-              <div class="ctrl-label"><span>Substrate &amp; Coating</span></div>
-              <select id="rb-finish">
-                <option value="matte" selected>310gsm Blockout Matte Vinyl</option>
-                <option value="satin">360gsm Varnish Semi-Gloss</option>
-              </select>
-            </div>
-          </div>
-        </details>
-
-        <details class="section" open>
-          <summary>3. Print, UV &amp; Spectra Pass</summary>
-          <div class="section-content">
-            <div class="toggle-row">
-              <label for="chk-grid">Show Color Grid / Artwork</label>
-              <input type="checkbox" id="chk-grid" checked />
-            </div>
-            <div class="ctrl-row">
-              <div class="ctrl-label"><span>UV Scale</span><span class="val" id="uv-scale-val">1.00</span></div>
-              <input type="range" id="uv-scale" min="0.25" max="4" step="0.05" value="1" />
-            </div>
-            <div class="toggle-row">
-              <label for="chk-flip-x">Flip UV-X</label>
-              <input type="checkbox" id="chk-flip-x" />
-            </div>
-            <label class="file-btn">
-              Upload Custom Print Artwork (PNG/JPG)
-              <input type="file" id="artwork-upload" accept="image/*" style="display:none" />
-            </label>
-          </div>
-        </details>
+      <div class="sidebar-body" id="gn-sidebar-body">
+        <div style="padding:14px;color:#94a3b8;font-size:12px;">Compiling Geometry Nodes controls...</div>
       </div>
       <div class="footer-note">
-        Real Blender 5.2 baked mesh · Babylon.js 7 Studio · Orbit: Left-drag · Pan: Right-drag · Zoom: Scroll.
+        1:1 Compiled Blender 5.2 Geometry Nodes · Babylon.js 7 Studio · Orbit: Left-drag · Pan: Right-drag · Zoom: Scroll.
       </div>
     </aside>
   </div>
 
-  <script>
-    function updateRollerMaterials(st) {
-      const cassCol = document.getElementById('rb-cassette-col').value;
-      const finish = document.getElementById('rb-finish').value;
-      const showPrint = document.getElementById('chk-grid').checked;
-      const scale = parseFloat(document.getElementById('uv-scale').value);
-      const flipX = document.getElementById('chk-flip-x').checked;
-
-      st.spectraUVMat.setFloat('uScale', scale);
-      st.spectraUVMat.setFloat('uFlipX', flipX ? 1.0 : 0.0);
-
-      const activeTex = st.customArtworkTex || st.defaultPrintTex;
-      if (activeTex) {
-        activeTex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
-        activeTex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
-        activeTex.uScale = flipX ? -scale : scale;
-        activeTex.vScale = scale;
-        activeTex.uOffset = flipX ? 1 : 0;
-      }
-
-      for (const [mname, list] of Object.entries(st.meshesByMat)) {
-        const isPrint = mname === 'RB_Print_Front' || mname === 'RB_Print_Back';
-        if (mname === 'RB_Aluminium' || mname === 'RB_SatinCap') {
-          for (const mesh of list) {
-            const om = mesh._origMat;
-            if (cassCol === 'black') {
-              om.albedoColor = new BABYLON.Color3(0.065, 0.070, 0.078);
-              om.metallic = 0.28; om.roughness = 0.48;
-            } else {
-              om.albedoColor = mname === 'RB_Aluminium' ? new BABYLON.Color3(0.78, 0.80, 0.83) : new BABYLON.Color3(0.68, 0.70, 0.74);
-              om.metallic = mname === 'RB_Aluminium' ? 0.82 : 0.70;
-              om.roughness = mname === 'RB_Aluminium' ? 0.30 : 0.36;
-            }
-          }
-        }
-        if (isPrint) {
-          for (const mesh of list) {
-            const om = mesh._origMat;
-            const gloss = finish === 'satin';
-            om.roughness = gloss ? 0.36 : 0.86;
-            om.specularIntensity = gloss ? 0.65 : 0.14;
-            om.metallicF0Factor = gloss ? 0.45 : 0.10;
-            om.clearCoat.isEnabled = gloss;
-            om.clearCoat.intensity = gloss ? 0.50 : 0.0;
-            om.clearCoat.roughness = 0.24;
-          }
-        }
-        for (const mesh of list) {
-          if (st.viewMode === 'wire') mesh.material = st.wireMat;
-          else if (st.viewMode === 'uv') mesh.material = isPrint ? st.spectraUVMat : st.holdoutMat;
-          else if (isPrint) {
-            if (showPrint) {
-              const pm = mesh._origMat;
-              if (activeTex && pm.albedoTexture !== activeTex) pm.albedoTexture = activeTex;
-              mesh.material = pm;
-            } else {
-              mesh.material = st.blankMatRef || mesh._origMat;
-            }
-          } else {
-            mesh.material = mesh._origMat;
-          }
-        }
-      }
-    }
+  <script type="module">
+    import * as gnModule from './gn_compiler/out/RB_RollerBanner.js';
 
     const studio = createVistaStudio({
       key: 'roller-banner',
       title: 'Roller Banner',
       prdId: 'PRD-VTBJFOPH',
-      manifestUrl: 'assets/roller/manifest.json',
       camDefaults: { alpha: Math.PI * 0.36, beta: Math.PI * 0.44, radiusScale: 2.35 },
-      onMaterials: (st) => updateRollerMaterials(st),
-      onReset: () => {
-        document.getElementById('rb-cassette-col').value = 'silver';
-        document.getElementById('rb-finish').value = 'matte';
-        document.getElementById('chk-grid').checked = true;
-        document.getElementById('uv-scale').value = '1';
-        document.getElementById('uv-scale-val').textContent = '1.00';
-        document.getElementById('chk-flip-x').checked = false;
-      }
     });
 
-    document.getElementById('rb-cassette-col').addEventListener('change', () => updateRollerMaterials(studio.state));
-    document.getElementById('rb-finish').addEventListener('change', () => updateRollerMaterials(studio.state));
-    document.getElementById('chk-grid').addEventListener('change', () => updateRollerMaterials(studio.state));
-    document.getElementById('uv-scale').addEventListener('input', (e) => {
-      document.getElementById('uv-scale-val').textContent = parseFloat(e.target.value).toFixed(2);
-      updateRollerMaterials(studio.state);
+    VistaGNBridge.mountGNModule({
+      studio,
+      gnModule,
+      partsUrl: './gn_compiler/out/rb_parts.json',
+      artworkTitle: 'VISTA BANNER',
+      artworkSubtitle: 'PRD-VTBJFOPH · 1:1 Blender Geometry Nodes',
+      artworkTheme: 'poster',
+      hardwareFinishSocket: 'Socket_83',
+      radiusScale: 2.85,
+    }).catch(err => {
+      console.error(err);
+      const el = document.getElementById('loading');
+      el.textContent = 'Error: ' + err.message;
+      el.classList.add('visible');
     });
-    document.getElementById('chk-flip-x').addEventListener('change', () => updateRollerMaterials(studio.state));
   </script>
 </body>
 </html>

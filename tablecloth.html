@@ -10,6 +10,7 @@
   <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
   <script src="https://cdn.babylonjs.com/serializers/babylonjs.serializers.min.js"></script>
   <script src="studio_shell.js"></script>
+  <script src="gn_studio_bridge.js"></script>
 </head>
 <body>
   <div class="app">
@@ -34,10 +35,10 @@
           <div class="title-row">
             <h1>Modular Tablecloth</h1>
             <span class="badge badge-spectra">SPECTRA</span>
-            <span class="badge badge-ok">5 Real Blender Presets</span>
+            <span class="badge badge-ok">1:1 Live GN Compiler</span>
             <span class="badge badge-eng">Zero Blender Server</span>
           </div>
-          <div class="subtitle">PRD-8RMPKQSG · Exact Blender Standard Rect/Round & Stretch Zippered / Open-Back</div>
+          <div class="subtitle">PRD-8RMPKQSG · Live Compiled Blender 5.2 Tablecloth (All 9 Panels · 66 GN Controls)</div>
         </div>
         <div class="stats-box">
           PRESET: <b id="stat-preset">—</b><br />
@@ -189,146 +190,46 @@
 
     <aside class="sidebar">
       <div class="sidebar-header">
-        <span>GN_Tablecloth Controls</span>
+        <span>GN_Tablecloth (Blender GN)</span>
         <button class="reset-btn" id="btn-reset">Reset</button>
       </div>
-      <div class="sidebar-body">
-        <details class="section" open>
-          <summary>1. PIM Size &amp; Drape Type</summary>
-          <div class="section-content">
-            <div class="ctrl-row">
-              <div class="ctrl-label"><span>Tablecloth Preset</span></div>
-              <select id="preset-select"></select>
-            </div>
-          </div>
-        </details>
-
-        <details class="section" open>
-          <summary>2. Table &amp; Fabric Options</summary>
-          <div class="section-content">
-            <div class="toggle-row">
-              <label for="tc-show-table">Show Metal Table Base</label>
-              <input type="checkbox" id="tc-show-table" checked />
-            </div>
-            <div class="ctrl-row">
-              <div class="ctrl-label"><span>Base Fabric Color (Unprinted)</span></div>
-              <input type="color" id="tc-color" value="#f2f2f0" />
-            </div>
-          </div>
-        </details>
-
-        <details class="section" open>
-          <summary>3. Print, Decoration Area &amp; Spectra</summary>
-          <div class="section-content">
-            <div class="ctrl-row">
-              <div class="ctrl-label"><span>Decoration Area</span></div>
-              <select id="deco-select">
-                <option value="all_over">All-Over Outside</option>
-                <option value="large_centered">Large Centered</option>
-                <option value="small_centered">Small Centered</option>
-              </select>
-            </div>
-            <div class="toggle-row">
-              <label for="chk-grid">Show Color Grid / Artwork</label>
-              <input type="checkbox" id="chk-grid" checked />
-            </div>
-            <div class="ctrl-row">
-              <div class="ctrl-label"><span>UV Scale</span><span class="val" id="uv-scale-val">1.00</span></div>
-              <input type="range" id="uv-scale" min="0.25" max="4" step="0.05" value="1" />
-            </div>
-            <div class="toggle-row">
-              <label for="chk-flip-x">Flip UV-X</label>
-              <input type="checkbox" id="chk-flip-x" />
-            </div>
-            <label class="file-btn">
-              Upload Custom Print Artwork (PNG/JPG)
-              <input type="file" id="artwork-upload" accept="image/*" style="display:none" />
-            </label>
-          </div>
-        </details>
+      <div class="sidebar-body" id="gn-sidebar-body">
+        <div style="padding:14px;color:#94a3b8;font-size:12px;">Compiling Geometry Nodes controls...</div>
       </div>
       <div class="footer-note">
-        Real Blender 5.2 baked mesh · Babylon.js 7 Studio · Orbit: Left-drag · Pan: Right-drag · Zoom: Scroll.
+        1:1 Compiled Blender 5.2 Geometry Nodes · Babylon.js 7 Studio · Orbit: Left-drag · Pan: Right-drag · Zoom: Scroll.
       </div>
     </aside>
   </div>
 
-  <script>
-    function updateTableclothMaterials(st) {
-      const showTable = document.getElementById('tc-show-table').checked;
-      const blankHex = document.getElementById('tc-color').value;
-      const deco = document.getElementById('deco-select').value;
-      const showPrint = document.getElementById('chk-grid').checked;
-      const scale = parseFloat(document.getElementById('uv-scale').value);
-      const flipX = document.getElementById('chk-flip-x').checked;
-
-      st.spectraUVMat.setFloat('uScale', scale);
-      st.spectraUVMat.setFloat('uFlipX', flipX ? 1.0 : 0.0);
-
-      if (st.blankMatRef) st.blankMatRef.albedoColor = BABYLON.Color3.FromHexString(blankHex);
-
-      const activeTex = st.customArtworkTex || st.defaultPrintTex;
-      if (activeTex) {
-        activeTex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
-        activeTex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
-        activeTex.uScale = flipX ? -scale : scale;
-        activeTex.vScale = scale;
-        activeTex.uOffset = flipX ? 1 : 0;
-      }
-
-      for (const [mname, list] of Object.entries(st.meshesByMat)) {
-        const isPrint = mname === 'TC_Print_Small' || mname === 'TC_Print_LargeRing' || mname === 'TC_Print_AllOverRing';
-        const zoneOn = isPrint && (
-          deco === 'all_over' ||
-          (deco === 'large_centered' && (mname === 'TC_Print_Small' || mname === 'TC_Print_LargeRing')) ||
-          (deco === 'small_centered' && mname === 'TC_Print_Small')
-        );
-        for (const mesh of list) {
-          mesh.isVisible = !(mname === 'TC_Table_Frame' && !showTable);
-          if (st.viewMode === 'wire') mesh.material = st.wireMat;
-          else if (st.viewMode === 'uv') mesh.material = zoneOn ? st.spectraUVMat : st.holdoutMat;
-          else if (isPrint) {
-            if (zoneOn && showPrint) {
-              const pm = mesh._origMat;
-              if (activeTex && pm.albedoTexture !== activeTex) pm.albedoTexture = activeTex;
-              mesh.material = pm;
-            } else {
-              mesh.material = st.blankMatRef || mesh._origMat;
-            }
-          } else {
-            mesh.material = mesh._origMat;
-          }
-        }
-      }
-    }
+  <script type="module">
+    import * as gnModule from './gn_compiler/out/tc_Tablecloth.js';
 
     const studio = createVistaStudio({
       key: 'tablecloth',
       title: 'Modular Tablecloth',
       prdId: 'PRD-8RMPKQSG',
-      manifestUrl: 'assets/tablecloth/manifest.json',
       camDefaults: { alpha: Math.PI * 0.30, beta: Math.PI * 0.38, radiusScale: 2.35 },
-      onMaterials: (st) => updateTableclothMaterials(st),
-      onReset: () => {
-        document.getElementById('tc-show-table').checked = true;
-        document.getElementById('tc-color').value = '#f2f2f0';
-        document.getElementById('deco-select').value = 'all_over';
-        document.getElementById('chk-grid').checked = true;
-        document.getElementById('uv-scale').value = '1';
-        document.getElementById('uv-scale-val').textContent = '1.00';
-        document.getElementById('chk-flip-x').checked = false;
-      }
     });
 
-    document.getElementById('tc-show-table').addEventListener('change', () => updateTableclothMaterials(studio.state));
-    document.getElementById('tc-color').addEventListener('input', () => updateTableclothMaterials(studio.state));
-    document.getElementById('deco-select').addEventListener('change', () => updateTableclothMaterials(studio.state));
-    document.getElementById('chk-grid').addEventListener('change', () => updateTableclothMaterials(studio.state));
-    document.getElementById('uv-scale').addEventListener('input', (e) => {
-      document.getElementById('uv-scale-val').textContent = parseFloat(e.target.value).toFixed(2);
-      updateTableclothMaterials(studio.state);
+    VistaGNBridge.mountGNModule({
+      studio,
+      gnModule,
+      partsUrl: './gn_compiler/out/tc_parts.json',
+      artworkTitle: 'VISTA TABLECLOTH',
+      artworkSubtitle: 'PRD-8RMPKQSG · 1:1 Blender Geometry Nodes',
+      artworkTheme: 'linen',
+      colorParamMap: {
+        Socket_162: { mat: 'tablecloth', toggle: 'Socket_161' },
+        Socket_164: { mat: 'runner', toggle: 'Socket_163' },
+      },
+      radiusScale: 2.55,
+    }).catch(err => {
+      console.error(err);
+      const el = document.getElementById('loading');
+      el.textContent = 'Error: ' + err.message;
+      el.classList.add('visible');
     });
-    document.getElementById('chk-flip-x').addEventListener('change', () => updateTableclothMaterials(studio.state));
   </script>
 </body>
 </html>

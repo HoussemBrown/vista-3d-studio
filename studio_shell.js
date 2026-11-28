@@ -226,6 +226,7 @@
       viewMode: 'pbr',
       turntable: false,
       currentCamTarget: new BABYLON.Vector3(0, 0.25, 0),
+      sunLight, ssao,
       currentCamRadius: 1.6,
       currentSunDist: 4.0,
       contactFade: 1.0,
@@ -721,21 +722,25 @@
       setEnvironment('studio');
       updateCameraOptics();
       updateFrameGuide();
-      const res = await fetch(config.manifestUrl);
-      state.manifest = await res.json();
-      const presetSelect = document.getElementById('preset-select');
-      presetSelect.innerHTML = '';
-      for (const p of state.manifest.presets) {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = `${p.label} (${p.sizeKB} KB)`;
-        presetSelect.appendChild(opt);
+      if (config.manifestUrl) {
+        const res = await fetch(config.manifestUrl);
+        state.manifest = await res.json();
+        const presetSelect = document.getElementById('preset-select');
+        if (presetSelect) {
+          presetSelect.innerHTML = '';
+          for (const p of state.manifest.presets) {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = `${p.label} (${p.sizeKB} KB)`;
+            presetSelect.appendChild(opt);
+          }
+          presetSelect.addEventListener('change', () => loadPreset(presetSelect.value));
+          await loadPreset(state.manifest.presets[0].id);
+        }
       }
-      presetSelect.addEventListener('change', () => loadPreset(presetSelect.value));
-      await loadPreset(state.manifest.presets[0].id);
     })();
 
-    return { state, loadPreset, updateLighting, frameCamera };
+    return { state, loadPreset, updateLighting, updateCameraOptics, frameCamera };
   }
 
   global.createVistaStudio = createStudio;
